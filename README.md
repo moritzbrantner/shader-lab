@@ -30,7 +30,11 @@ Interactive rendering is a local/canary concern. The required deterministic gate
 ```sh
 cargo run --example vertex_buffer
 cargo run --example gaussian_splat
+cargo run --release --example sampling_cost -- bench target/pcg-textures   # after experiments/non-repetitive-generation/fetch-textures.sh
+cargo run --release --example sampling_cost -- det
 ```
+
+`sampling_cost` measures anti-repetition texture sampling (tile, macro variation, hex tiling variants, triplanar, per-pixel procedural) on a full-screen ground plane and checks CPU/GPU hash and noise consistency; see [the experiment](docs/experiments/non-repetitive-generation.md).
 
 The Gaussian-splat experiment is intentionally a small 3DGS rendering baseline: projected 3D centers, perspective-scaled Gaussian footprints, deterministic back-to-front alpha compositing, and explicit GPU instance data. Full covariance projection, view-dependent spherical harmonics, large-scene loading, and GPU sorting remain later experiments rather than hidden complexity in the first slice.
 
