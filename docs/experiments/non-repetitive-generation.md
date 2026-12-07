@@ -72,7 +72,7 @@ The issues are listed in [section 13](#13-issues).
 | Repository | Relevant capability | Limits for this goal |
 | --- | --- | --- |
 | **asset-tooling** | Two texture stacks: `surface-textures` (24 presets, integer value noise) and `procedural-materials` (7 families, 36 presets; periodic gradient noise, fBm, Worley, warp). The kit has 6 materials (rock 3 m, cobble 2 m, bark 1.5 m, planks 2 m, linen 0.5 m, wool 0.7 m) at 1024–2048 px in KTX2. Byte-exact, hash-pinned generation. Material evidence: periodicity, seams, normal validity, mips. A fit module: histogram, octave energy. Terrain patches with coordinate-derived detail scatter. Partial regeneration with seed groups. | Every output is strictly periodic. No height channel in the kit. No ground, moss, sand or snow material in the kit, although ground is where repetition is worst. No repetition metric at any scale. Two stacks with different hashes and normal-Y conventions. Blender recipes bake a fixed number of variants. `crag.kit.rock-macro` (a 32 m macro texture) is the only large-scale fix. |
-| **render-engine** | `StandardMaterial` (Bevy subset) plus `wear` (per-unit roof hash: the integer seed-derivation precedent). `sample_material` in `lit.wgsl` is the single sampling choke point. Material benchmark and showcase on the procedural kit. ADR 0002: keep prebuilt KTX2, because GPU generation costs about 10× the lit pass. Water: procedural gradient noise plus derivative-based fade. | One plain `textureSample` per map at UV0. Sampler anisotropy is 1. No world, triplanar or stochastic mapping. No detail map or material texture arrays. No camera-relative rendering (f32 world on the GPU). No TAA or specular AA. The material bind layout is 1 texture short of WebGPU's default 16 per stage once water is added. |
+| **render-engine** | `StandardMaterial` (Bevy subset) plus `wear` (per-unit roof hash: the integer seed-derivation precedent). `sample_material` in `lit.wgsl` is the single sampling choke point. Material benchmark and showcase on the procedural kit. ADR 0002: keep prebuilt KTX2, because GPU generation costs about 10× the lit pass. Water: procedural gradient noise plus derivative-based fade. | One plain `textureSample` per map at UV0. Sampler anisotropy is 1. No world, triplanar or stochastic mapping. No detail map or material texture arrays. No camera-relative rendering (f32 world on the GPU). No TAA or specular AA. With water, the material bind layout uses 15 of WebGPU's default 16 sampled textures per stage. |
 | **rust-kernels / noise-kernels** | f64 Perlin, simplex 2D–4D, Worley F1/F2 with ids, fBm/billow/ridged, domain warp, curl. Golden tests at 1e-12; Worley checked bit-exactly against brute force. | **Unused** by any consumer. Every field repeats at 256 cells (a `u8` permutation table). No counter-based hash API, no per-octave decorrelation, no f32 or WGSL twin, no Poisson disc. No image statistics. |
 | **worldgen** | Hierarchical seeds `derive_seed(parent, domain, label)` (FNV-1a 64 + fmix64, pins and locks, no RNG state). Chunk-order-independent amplification, erosion and scatter with golden hashes. Matérn II scatter with nested LOD subsets. | Its own value noise, three copies. 32-bit seeds. Salted XOR sub-streams share a lattice family. Vertex-colour terrain only (#127 will texture it through render-engine). |
 | **mmorpg** | Integer, content-hashed, server-authoritative terrain and colliders. Presentation-only scenery (f64), baked nature placements, near/far terrain tiles, an instanced grass field (web). | Ground layers tile at 2–4.5 m with axis-aligned planar UVs; only vertex tint (±3–10 %) and overlays vary them. 12,620 core trees at yaw 0. Bush variant chosen by `(\|x\|·17 + \|z\|) mod 3`. 3 rock meshes with quarter-turn yaw. 927 fences at 4 yaws. Several separate hashes (splitmix64, a float-input 32-bit hash, FNV). |
@@ -161,7 +161,8 @@ Columns: tile, tile + macro, 2-tap index offset, hex histogram-preserving, hex
 luminance-weighted, and a non-periodic ground truth where available.*
 
 Experiment 1 [M]: mean ± standard deviation over 5 seeds, 768² px, 96 px per repeat, 24 probe
-patches. τ (the duplicate threshold) is the 95th percentile of the exemplar's own maximum
+patches. The hex lattice scale is 0.5 repeat here and in the renders; experiment 1b below
+motivates 1 repeat as the default. τ (the duplicate threshold) is the 95th percentile of the exemplar's own maximum
 normalised cross-correlation (NCC) with lattice offsets excluded. A structured exemplar
 therefore gets a higher bar.
 
@@ -182,8 +183,31 @@ What the table shows [M]:
 - **Directional materials:** the non-periodic synthetic bark scores ACF 0.53 (furrows are long), while hex scores 0.07–0.10, because hex cells cut the furrows. Acceptance therefore needs a band calibrated on a non-periodic reference, not a ceiling.
 
 Hex cell size, experiment 1b on the synthetic rock (3 Worley cells per repeat) [M]:
+- Setup:
+  - Lattice scale s in repeats: triangle edge s/(2√3), hexagon diameter ≈ 0.58 s.
+  - 3 seeds.
+  - Reference: a non-periodic realisation of the same process, area-averaged from a 2× supersampled evaluation.
+  - τ = 0.939.
 
-{TABLE_CELLSIZE}
+| Sampler | Lattice scale | ACF peak | Dup. patches | PSD log-RMSE vs reference | Hist. W1 vs reference |
+| --- | --- | --- | --- | --- | --- |
+| non-periodic reference | – | 0.120 | 0.083 | 0 | 0 |
+| hex, histogram-preserving | 0.25 | 0.028 ± .002 | 0.000 | 0.460 ± .002 | 0.062 ± .002 |
+| hex, histogram-preserving | 0.5 | 0.037 ± .003 | 0.000 | 0.183 ± .003 | 0.059 ± .003 |
+| hex, histogram-preserving | **1.0** | 0.042 ± .001 | 0.000 | **0.137 ± .002** | 0.059 ± .004 |
+| hex, histogram-preserving | 2.0 | 0.055 ± .002 | 0.056 ± .020 | 0.137 ± .005 | 0.059 ± .005 |
+| hex, luminance-weighted | 0.25 | 0.025 ± .003 | 0.000 | 0.833 ± .001 | 0.027 ± .006 |
+| hex, luminance-weighted | 0.5 | 0.033 ± .002 | 0.000 | 0.405 ± .002 | 0.030 ± .001 |
+| hex, luminance-weighted | **1.0** | 0.044 ± .001 | 0.014 ± .020 | **0.217 ± .003** | 0.038 ± .006 |
+| hex, luminance-weighted | 2.0 | 0.046 ± .002 | 0.278 ± .020 | 0.212 ± .002 | 0.033 ± .004 |
+
+How the lattice scale trades off [M]:
+- **Smaller cells** chop features: spectral distance grows 3–4× from s = 1 to s = 0.25.
+- **Larger cells** bring whole exemplar regions back: duplicates exceed the reference's 8 % at s = 2 with luminance weighting (28 %).
+- **s ≈ 1 repeat is the default.**
+- **The two blends trade off differently at s = 1:**
+  - Histogram-preserving is closer to the reference spectrum (0.137 vs 0.217).
+  - Luminance-weighted is closer in histogram (W1 0.038 vs 0.059).
 
 Coherence between channels [T]:
 - Every channel is sampled with the same transformed UVs and the same blend weights.
@@ -200,7 +224,8 @@ Scales:
 The grass normal map's mean tilt [M]:
 - `greyhaven.terrain.grass` (Poly Haven `forrest_ground_01`) has a mean normal of (0.090, 0.083, 0.934), i.e. ~7° average tilt.
 - Under the fixed sun, random rotation darkens the ground by 16 % (aerial: mean luminance 0.307 → 0.256–0.262). The cause is the bias removal, not the sampler.
-- With the mean slope removed (experiment 2b): {DEBIAS}.
+- With the mean slope removed (experiment 2b), the mean normal becomes (0.0001, 0.0005). Mean ground luminance then agrees across samplers within 3 %: aerial tile 0.273, tile + macro 0.272, histogram-preserving 0.265, weighted 0.272.
+- The biased map had made the plain tile 12 % brighter than its de-biased self (0.307 against 0.273).
 - `rock` (0.014, −0.011) and `stone.cobble` (−0.001, 0.000) are unbiased.
 
 ## 6. Geometry and placement
@@ -225,7 +250,20 @@ The grass normal map's mean tilt [M]:
 
 ![Placement](non-repetitive-generation/fig7-placement.png)
 
-{TABLE_SCATTER}
+| Process | Points/m² | NN min (m) | NN mean (m) | NN CV | Pairs < 1 m | Lattice spike | Chunk-order invariant |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| white noise | 0.635 | 0.026 | 0.641 | 0.527 | 2223 | 9.4 | – |
+| jittered grid (mmorpg-style, ±0.45 of 1.25 m) | 0.635 | 0.165 | 0.831 | 0.293 | 1936 | **22.8** | – |
+| Matérn II, 1 candidate per cell (worldgen today) | **0.362** | 1.001 | 1.248 | 0.164 | 0 | 11.9 | yes |
+| **priority dart throwing, 4 candidates per cell, 8 rounds** | **0.590** | 1.000 | 1.101 | 0.086 | 0 | 13.7 | **yes** (2415 = 2415, bit-identical) |
+| Bridson, sequential, whole region | 0.633 | 1.000 | 1.086 | 0.079 | 0 | 12.8 | no (sequential stream) |
+| Bridson per 16 m chunk, independent | 0.661 | 0.074 | 1.027 | 0.173 | **387** | 10.4 | no |
+| Thomas clusters (8 m parents, σ 1.6 m) + 0.6 m thinning | 0.058 | 0.604 | 1.515 | 0.605 | 0 (vs 0.6 m) | 13.8 | yes |
+
+Notes:
+- **Lattice spike** is the maximum of the point periodogram, excluding DC. White noise sets the floor at about 9; the jittered grid's 22.8 is its row structure.
+- **Rounds:** no candidate was left undecided after 8 rounds.
+- **Run time:** priority dart throwing took 4.6 s and Bridson 11.7 s on 64 × 64 m. Both are interpreted Python, so the times are only comparative.
 
 How the bounded-rounds priority dart throwing works:
 - Each global cell (side r/√2) gets 4 hashed candidates with hashed priorities.
@@ -491,8 +529,28 @@ The quickest visible wins are D1 (a day, no dependencies) and B1+B2.
 
 ## 13. Issues
 
-See the issue list in the PR description: each repository's issue references this report,
-and existing issues were updated instead of duplicated.
+| Roadmap item | New issue |
+| --- | --- |
+| B1 anisotropic filtering | moritzbrantner/render-engine#262 |
+| B2 non-repetitive material sampling | moritzbrantner/render-engine#263 |
+| B3 specular anti-aliasing | moritzbrantner/render-engine#264 |
+| A1 hash and key derivation | moritzbrantner/rust-kernels#249 |
+| A2 noise-kernels lattice and f32 | moritzbrantner/rust-kernels#250 |
+| A3 point processes | moritzbrantner/rust-kernels#251 |
+| A4 texture statistics | moritzbrantner/rust-kernels#252 |
+| C1 class, sampling metadata, height alpha, normal de-bias | moritzbrantner/asset-tooling#951 |
+| C2 one texture stack, ground family | moritzbrantner/asset-tooling#952 |
+| D1 hashed per-instance variation | moenarch-games/mmorpg#1675 |
+| E2 mmorpg ground layers adopt the sampling | moenarch-games/mmorpg#1676 |
+| E1 worldgen adopts the rust-kernels primitives | moritzbrantner/worldgen#130 |
+
+Existing issues updated with the relevant evidence, not duplicated:
+- asset-tooling #131 (tileable recipes) and #134 (terrain and scatter);
+- worldgen #90 (ecological scatter), #127 (textured ground) and #129 (visual route);
+- mmorpg #1392 (seed campaign);
+- shader-lab #40 (procedural material curriculum).
+
+F1 (structured-material sampling) and camera-relative rendering are listed but not filed. They wait for B2's evidence and for a consumer that needs them.
 
 ## 14. Open questions
 
