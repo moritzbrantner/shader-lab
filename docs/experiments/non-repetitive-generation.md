@@ -32,14 +32,14 @@ The highest-leverage change is small: an **optional sampling mode on render-engi
 - anisotropic filtering.
 
 **What the measurements show for that sampling mode [M]:**
-- It cuts the strongest off-centre autocorrelation peak from 1.0 to 0.02–0.07 on stochastic materials. That matches a non-periodic ground-truth realisation, which scores 0.12.
-- Duplicate probe patches drop from 100 % to 0–8 %.
+- It cuts the strongest off-centre autocorrelation peak from 1.0 to 0.02–0.06 on stochastic materials. That matches a non-periodic ground-truth realisation, which scores 0.12.
+- Duplicate probe patches drop from 100 % to 0–9 %.
 - It costs +0.14 ms on a full-screen 1080p ground plane (RTX 3060 Ti, three BC7 maps, no anisotropic filtering), and +0.44 ms with 16× anisotropic filtering.
 
 **Other findings:**
 
 1. **Macro variation alone doesn't remove repetition [M].** Tinting the tile with low-frequency noise is what mmorpg's vertex tint does today. The autocorrelation peak stays at 0.94–0.997 and 100 % of probe patches still have an exact duplicate. It helps at distance, but it complements stochastic sampling rather than replacing it.
-2. **Stochastic tiling suits only stochastic materials [M].** On cobble, planks and the wool weave it cuts stones and boards, and the spectrum moves away from the exemplar's (PSD log-RMSE 0.2–0.5). Structured materials need structure-aware methods: world-space cell layouts with per-cell variation, or corner tiles. Directional materials need constrained rotation and larger cells. Acceptance criteria must therefore be two-sided and specific to each material. Non-periodic reference bark scores 0.53 on the same metric where hex-tiled bark scores 0.07, because hex tiling chops its furrows.
+2. **Stochastic tiling suits only stochastic materials [M].** On cobble, planks and the wool weave it cuts stones and boards, and the spectrum moves away from the exemplar's (PSD log-RMSE 0.2–0.5). Structured materials need structure-aware methods: world-space cell layouts with per-cell variation, or corner tiles. Directional materials need constrained rotation and larger cells. Acceptance criteria must therefore be two-sided and specific to each material. Non-periodic reference bark scores 0.53 on the same metric where hex-tiled bark scores 0.10–0.13, because hex tiling chops its furrows.
 3. **Strict aperiodicity has no practical advantage [T/E].** Aperiodic tilings are uniformly recurrent: every patch recurs within a bounded distance (Conway's theorem for Penrose tilings). A hashed lattice has a period of 2^32 cells, so no player ever sees it repeat. What matters is how many distinct appearances there are per viewed area, and that no lattice arranges them. Corner and Wang tiles are useful for a different reason: they need **no blending**, which is exactly what structured materials require.
 4. **Only integer hashes are bit-exact across devices [M][E].**
    - pcg3d matched in 262,144 of 262,144 cases on NVIDIA/Vulkan and on lavapipe.
@@ -120,8 +120,8 @@ The measurements bear this out [M]:
 | Detail map (second, higher-frequency map) | close-up resolution | +1 tap per map | exact | its own lattice at small scale | for close-up materials, not for repetition |
 | Texture bombing (Glanville 2004) | sprite placement | 4 cells × taps | integer hash | mip seams at cell borders unless gradients are explicit; contrast loss | decals and sprites only (pebbles, leaves) |
 | Index offset, 2 taps (Quilez, technique 3) | breaks the lattice cheaply | +0.154 ms [M] | numerical | only k offsets, so duplicates stay (ACF 0.42–0.71, dup 39–100 %) [M] | **dominated** by hex with tap skipping |
-| Hex tiling, linear blend | lattice and duplicates | +0.35 ms [M] | integer hash | contrast 0.69–0.71, histogram W1 0.19–0.31 [M] | don't use |
-| **Hex tiling, luminance- or height-weighted** (Mikkelsen 2022), **taps skipped** | lattice, duplicates, contrast | **+0.141 ms** (aniso 1), +0.44 ms (aniso 16) [M] | integer hash | sharper blends raise high-frequency energy (×1.3–5.9) at hex edges [M]; low-frequency structure larger than a cell is lost | **default for stochastic materials** |
+| Hex tiling, linear blend | lattice and duplicates | +0.35 ms [M] | integer hash | contrast 0.69–0.74, histogram W1 0.19–0.31 [M] | don't use |
+| **Hex tiling, luminance- or height-weighted** (Mikkelsen 2022), **taps skipped** | lattice, duplicates, contrast | **+0.141 ms** (aniso 1), +0.44 ms (aniso 16) [M] | integer hash | sharper blends raise high-frequency energy (×1.0–6.0) at hex edges [M]; low-frequency structure larger than a cell is lost | **default for stochastic materials** |
 | Hex tiling, histogram-preserving (Heitz & Neyret 2018; Burley 2019) | the above, with exact histograms | +0.368 ms; 3 taps + 3 lookup-table taps, no skipping [M] | integer hash | needs a Gaussianised texture and inverse lookup table per material (pipeline cost); mips need per-level lookup tables; contrast 1.01–1.15 [M] | optional for high-contrast stochastic materials [O] |
 | Triplanar | stretching on steep geometry | 3 projections: +0.29 ms; with hex 9 taps: +1.13 ms (aniso 1), +2.64 ms (aniso 16) [M] | exact | blend zones; triple cost | cliffs and steep terrain only, with dominant-axis skipping [S] |
 | Per-pixel procedural (stone: fBm + Worley) | everything, any resolution | 1.05 ms, no AA [M]; about 10× the lit pass (ADR 0002) | numerical | aliasing, cost, no BC compression | offline bake only (ADR 0002 stands); runtime only for very cheap ALU layers |
@@ -166,7 +166,59 @@ motivates 1 repeat as the default. τ (the duplicate threshold) is the 95th perc
 normalised cross-correlation (NCC) with lattice offsets excluded. A structured exemplar
 therefore gets a higher bar.
 
-{TABLE_EXP1}
+Sampler names as in `pcg_lab.SAMPLERS`:
+- `tile+macro`: tile with macro variation.
+- `iq-2tap`: 2-tap index offset.
+- `hex-linear`, `hex-hpb`, `hex-mikkelsen`: hex tiling with linear, histogram-preserving and luminance-weighted blending.
+
+For the synthetic materials, contrast, W1 and PSD are measured against the non-periodic reference. That reference is point-sampled, so its spectrum is slightly aliased; read those PSD values as indicative.
+
+| Material | Sampler | n | ACF peak | Spike share | Dup. patches | Contrast | Hist. W1 | PSD log-RMSE | HF energy |
+|---|---|---|---|---|---|---|---|---|---|
+| stone.rock | tile | 1 | 1.000 | 1.000 | 1.00 | 1.00 | 0.000 | 0.000 | 1.00 |
+| stone.rock | tile+macro | 5 | 0.961 ± .005 | 0.925 ± .005 | 1.00 ± .00 | 1.04 ± .01 | 0.041 ± .013 | 0.004 ± .003 | 0.99 ± .01 |
+| stone.rock | iq-2tap | 5 | 0.424 ± .028 | 0.366 ± .043 | 0.92 ± .03 | 0.89 ± .00 | 0.100 ± .005 | 0.232 ± .030 | 1.87 ± .32 |
+| stone.rock | hex-linear | 5 | 0.036 ± .003 | 0.000 ± .000 | 0.05 ± .02 | 0.71 ± .00 | 0.247 ± .003 | 0.413 ± .007 | 2.74 ± .09 |
+| stone.rock | hex-hpb | 5 | 0.036 ± .003 | 0.000 ± .000 | 0.09 ± .07 | 1.01 ± .00 | 0.090 ± .016 | 0.278 ± .008 | 2.60 ± .09 |
+| stone.rock | hex-mikkelsen | 5 | 0.032 ± .002 | 0.000 ± .000 | 0.01 ± .02 | 0.94 ± .00 | 0.054 ± .003 | 0.379 ± .010 | 5.68 ± .25 |
+| wood.bark.oak | tile | 1 | 1.000 | 1.000 | 1.00 | 1.00 | 0.000 | 0.000 | 1.00 |
+| wood.bark.oak | tile+macro | 5 | 0.997 ± .001 | 0.989 ± .002 | 1.00 ± .00 | 1.01 ± .01 | 0.025 ± .020 | 0.009 ± .004 | 1.00 ± .00 |
+| wood.bark.oak | iq-2tap | 5 | 0.447 ± .039 | 0.586 ± .026 | 0.99 ± .02 | 0.90 ± .01 | 0.109 ± .007 | 0.253 ± .027 | 0.79 ± .11 |
+| wood.bark.oak | hex-linear | 5 | 0.056 ± .006 | 0.169 ± .004 | 0.00 ± .00 | 0.71 ± .00 | 0.288 ± .001 | 0.333 ± .000 | 1.15 ± .04 |
+| wood.bark.oak | hex-hpb | 5 | 0.060 ± .006 | 0.147 ± .002 | 0.00 ± .00 | 1.07 ± .00 | 0.076 ± .002 | 0.340 ± .004 | 1.17 ± .05 |
+| wood.bark.oak | hex-mikkelsen | 5 | 0.051 ± .005 | 0.057 ± .002 | 0.00 ± .00 | 0.94 ± .00 | 0.060 ± .001 | 0.254 ± .004 | 1.56 ± .05 |
+| cloth.wool | tile | 1 | 1.000 | 1.000 | 1.00 | 1.00 | 0.000 | 0.000 | 1.00 |
+| cloth.wool | tile+macro | 5 | 0.939 ± .017 | 0.791 ± .071 | 1.00 ± .00 | 1.16 ± .07 | 0.631 ± .180 | 0.026 ± .008 | 0.99 ± .02 |
+| cloth.wool | iq-2tap | 5 | 0.595 ± .044 | 0.738 ± .031 | 1.00 ± .00 | 0.88 ± .02 | 0.115 ± .021 | 0.222 ± .036 | 1.29 ± .22 |
+| cloth.wool | hex-linear | 5 | 0.295 ± .004 | 0.165 ± .002 | 0.00 ± .00 | 0.69 ± .00 | 0.257 ± .002 | 0.442 ± .009 | 1.95 ± .05 |
+| cloth.wool | hex-hpb | 5 | 0.300 ± .004 | 0.157 ± .002 | 0.00 ± .00 | 1.15 ± .00 | 0.124 ± .003 | 0.320 ± .009 | 1.90 ± .04 |
+| cloth.wool | hex-mikkelsen | 5 | 0.210 ± .004 | 0.081 ± .002 | 0.00 ± .00 | 0.92 ± .00 | 0.082 ± .005 | 0.368 ± .011 | 2.57 ± .04 |
+| stone.cobble | tile | 1 | 1.000 | 1.000 | 1.00 | 1.00 | 0.000 | 0.000 | 1.00 |
+| stone.cobble | tile+macro | 5 | 0.998 ± .000 | 0.995 ± .001 | 1.00 ± .00 | 1.00 ± .01 | 0.011 ± .007 | 0.027 ± .003 | 1.00 ± .00 |
+| stone.cobble | iq-2tap | 5 | 0.456 ± .038 | 0.404 ± .034 | 1.00 ± .00 | 0.90 ± .01 | 0.115 ± .007 | 0.191 ± .023 | 0.88 ± .03 |
+| stone.cobble | hex-linear | 5 | 0.022 ± .001 | 0.000 ± .000 | 0.00 ± .00 | 0.71 ± .00 | 0.309 ± .002 | 0.287 ± .008 | 0.94 ± .02 |
+| stone.cobble | hex-hpb | 5 | 0.021 ± .002 | 0.000 ± .000 | 0.00 ± .00 | 1.09 ± .00 | 0.122 ± .004 | 0.530 ± .008 | 0.88 ± .02 |
+| stone.cobble | hex-mikkelsen | 5 | 0.017 ± .001 | 0.000 ± .000 | 0.00 ± .00 | 0.94 ± .00 | 0.066 ± .002 | 0.348 ± .009 | 1.03 ± .03 |
+| wood.planks.oak | tile | 1 | 1.000 | 1.000 | 1.00 | 1.00 | 0.000 | 0.000 | 1.00 |
+| wood.planks.oak | tile+macro | 5 | 0.987 ± .002 | 0.967 ± .006 | 1.00 ± .00 | 1.02 ± .01 | 0.037 ± .016 | 0.013 ± .002 | 0.98 ± .01 |
+| wood.planks.oak | iq-2tap | 5 | 0.711 ± .005 | 0.786 ± .033 | 0.39 ± .09 | 0.87 ± .01 | 0.082 ± .003 | 0.141 ± .017 | 0.94 ± .09 |
+| wood.planks.oak | hex-linear | 5 | 0.484 ± .006 | 0.456 ± .005 | 0.00 ± .00 | 0.69 ± .00 | 0.193 ± .003 | 0.293 ± .012 | 1.17 ± .05 |
+| wood.planks.oak | hex-hpb | 5 | 0.459 ± .005 | 0.398 ± .007 | 0.00 ± .00 | 0.88 ± .00 | 0.250 ± .005 | 0.209 ± .004 | 0.91 ± .05 |
+| wood.planks.oak | hex-mikkelsen | 5 | 0.341 ± .005 | 0.290 ± .006 | 0.00 ± .00 | 0.91 ± .00 | 0.056 ± .003 | 0.196 ± .008 | 1.38 ± .05 |
+| synthetic.rock | non-periodic reference | 1 | 0.119 | 0.081 | 0.08 | 1.00 | 0.000 | 0.000 | – |
+| synthetic.rock | tile | 1 | 1.000 | 1.000 | 1.00 | 1.05 | 0.054 | 0.416 | 0.81 |
+| synthetic.rock | tile+macro | 5 | 0.990 ± .005 | 0.954 ± .022 | 1.00 ± .00 | 1.09 ± .01 | 0.141 ± .041 | 0.393 ± .003 | 0.80 ± .00 |
+| synthetic.rock | iq-2tap | 5 | 0.496 ± .055 | 0.395 ± .043 | 0.86 ± .03 | 0.93 ± .02 | 0.065 ± .016 | 0.332 ± .011 | 0.63 ± .09 |
+| synthetic.rock | hex-linear | 5 | 0.037 ± .002 | 0.000 ± .000 | 0.00 ± .00 | 0.74 ± .00 | 0.226 ± .003 | 0.395 ± .005 | 1.69 ± .05 |
+| synthetic.rock | hex-hpb | 5 | 0.036 ± .003 | 0.000 ± .000 | 0.01 ± .02 | 1.05 ± .00 | 0.058 ± .004 | 0.220 ± .002 | 1.83 ± .08 |
+| synthetic.rock | hex-mikkelsen | 5 | 0.034 ± .003 | 0.000 ± .000 | 0.00 ± .00 | 0.99 ± .00 | 0.029 ± .004 | 0.371 ± .003 | 6.02 ± .19 |
+| synthetic.bark | non-periodic reference | 1 | 0.532 | 0.629 | 0.00 | 1.00 | 0.000 | 0.000 | – |
+| synthetic.bark | tile | 1 | 1.000 | 1.000 | 1.00 | 1.01 | 0.187 | 0.416 | 0.30 |
+| synthetic.bark | tile+macro | 5 | 0.971 ± .013 | 0.863 ± .060 | 1.00 ± .00 | 1.11 ± .04 | 0.146 ± .049 | 0.416 ± .001 | 0.30 ± .00 |
+| synthetic.bark | iq-2tap | 5 | 0.502 ± .031 | 0.682 ± .023 | 1.00 ± .00 | 0.90 ± .01 | 0.200 ± .004 | 0.350 ± .010 | 0.78 ± .23 |
+| synthetic.bark | hex-linear | 5 | 0.129 ± .003 | 0.280 ± .005 | 0.00 ± .00 | 0.72 ± .01 | 0.305 ± .003 | 0.474 ± .009 | 1.30 ± .07 |
+| synthetic.bark | hex-hpb | 5 | 0.133 ± .004 | 0.279 ± .005 | 0.00 ± .00 | 1.03 ± .01 | 0.157 ± .015 | 0.229 ± .005 | 1.37 ± .08 |
+| synthetic.bark | hex-mikkelsen | 5 | 0.095 ± .058 | 0.113 ± .003 | 0.00 ± .00 | 0.95 ± .01 | 0.185 ± .011 | 0.261 ± .011 | 1.80 ± .10 |
 
 How to read it:
 - **ACF peak:** the highest normalised autocorrelation outside three correlation lengths.
@@ -178,9 +230,9 @@ How to read it:
 - **HF energy:** the share of energy above 0.25 of Nyquist, relative to the reference.
 
 What the table shows [M]:
-- **Stochastic materials** (stone.rock, synthetic rock): hex reaches the ground truth's repetition level. The ground truth scores ACF 0.12 and 8 % duplicates; hex scores ACF 0.03–0.04 and 0–8 %. Contrast: linear 0.71, histogram-preserving 1.01–1.06, luminance-weighted 0.94–0.99.
-- **Structured materials:** hex lowers the ACF peak on cobble to 0.02, but figure 1 shows the stones cut and blended into gravel. On planks the ACF stays at 0.40–0.54, because the board layout is periodic by design, but boards lose continuity. A low ACF on a structured material is an identity failure, not a success.
-- **Directional materials:** the non-periodic synthetic bark scores ACF 0.53 (furrows are long), while hex scores 0.07–0.10, because hex cells cut the furrows. Acceptance therefore needs a band calibrated on a non-periodic reference, not a ceiling.
+- **Stochastic materials** (stone.rock, synthetic rock): hex reaches the ground truth's repetition level. The ground truth scores ACF 0.12 and 8 % duplicates; hex scores ACF 0.03–0.04 and 0–9 %. Contrast: linear 0.71–0.74, histogram-preserving 1.01–1.05, luminance-weighted 0.94–0.99.
+- **Structured materials:** hex lowers the ACF peak on cobble to 0.02, but figure 1 shows the stones cut and blended into gravel. On planks the ACF stays at 0.34–0.48, because the board layout is periodic by design, but boards lose continuity. A low ACF on a structured material is an identity failure, not a success.
+- **Directional materials:** the non-periodic synthetic bark scores ACF 0.53 (furrows are long), while hex scores 0.10–0.13, because hex cells cut the furrows. The kit bark itself scores 0.05–0.06 with hex, against 1.0 tiled. Acceptance therefore needs a band calibrated on a non-periodic reference, not a ceiling.
 
 Hex cell size, experiment 1b on the synthetic rock (3 Worley cells per repeat) [M]:
 - Setup:
@@ -428,7 +480,7 @@ What the table shows:
 
 ## 10. Visual comparisons
 
-All renders share identical cameras (eye 1.7 m / 9° down / 75° FOV; aerial 45 m / 42° down / 60°; close 0.9 m / 50° down), the same sun, material parameters and physical scale (grass 3 m, rock 2.7 m, cobble 2 m as in mmorpg). They are 2×2 supersampled with footprint-based mip selection. CPU reference renderer: no shadows or IBL.
+All renders share identical cameras (eye 1.7 m / 9° down / 75° FOV; aerial 45 m / 42° down / 60°; close 0.9 m / 50° down), the same sun, material parameters and physical scale (grass 3 m and rock 2.7 m as mmorpg tiles them; cobble 2 m as the kit declares; hex lattice scale 0.5). They are 2×2 supersampled with footprint-based mip selection. CPU reference renderer: no shadows or IBL.
 
 ![Grass, aerial](non-repetitive-generation/fig2-grass-aerial.jpg)
 
@@ -554,7 +606,7 @@ F1 (structured-material sampling) and camera-relative rendering are listed but n
 
 ## 14. Open questions
 
-1. Is histogram-preserving blending worth its pipeline cost for any of our materials? Contrast is 1.01–1.06 against 0.94–0.99 for weighted blending, at +0.23 ms and a lookup table per material. Decide with the B4 captures [O].
+1. Is histogram-preserving blending worth its pipeline cost for any of our materials? Contrast is 1.01–1.05 against 0.94–0.99 for weighted blending (stochastic materials), and spectral distance is 0.137 against 0.217 at lattice scale 1, at +0.23 ms and a lookup table per material. Decide with the B4 captures [O].
 2. How do the metrics correlate with human judgements of repetition? Calibrate them with a small two-alternative forced-choice study [O].
 3. Do corner tiles or a world-space cell layout work better for cobble and bricks? Cell layout costs ALU but needs no new assets; corner tiles cost an asset-tooling generator change [O].
 4. Is camera-relative rendering needed before any consumer exceeds ~8 km from its origin? mmorpg's atlas is ±12 km [O].
