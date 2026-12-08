@@ -12,7 +12,7 @@ wgpu = "30.0.1"
 winit = "0.30.13"
 
 [dev-dependencies]
-ktx2 = "0.5.0"
+ktx2 = "=0.5.0"
 naga = { version = "=30.0.2", features = ["wgsl-in"] }
 
 [lints.rust]
