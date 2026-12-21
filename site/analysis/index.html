@@ -59,6 +59,32 @@
         </div>
       </section>
 
+      <section class="section" id="unaligned-experiment">
+        <div class="section-copy">
+          <p class="eyebrow">Experiment · texture-compression-unaligned</p>
+          <h2>Real BC7 at 251 × 189 versus the padded upload</h2>
+          <p>One CC0 KTX2 fixture whose size is not a multiple of the 4 × 4 block is uploaded twice with the same level-0 bytes: at its true size (needs the optional feature) and at its 252 × 192 block-aligned size sampled with a UV crop (works wherever BC works). The report records validation errors instead of inferring support from the browser version. See <a href="https://github.com/moritzbrantner/shader-lab/blob/main/docs/experiments/unaligned-compressed-textures.md">the experiment notes</a> for the go/no-go.</p>
+        </div>
+        <div class="analysis-summary-card">
+          <div>
+            <span class="state-pill" id="unaligned-status" data-state="working">Running…</span>
+            <p id="unaligned-summary">Loading the fixture and requesting a device.</p>
+          </div>
+        </div>
+        <div class="texture-compare">
+          <figure><canvas id="unaligned-full" width="251" height="189"></canvas><figcaption>Unaligned 251 × 189, nearest</figcaption></figure>
+          <figure><canvas id="control-full" width="251" height="189"></canvas><figcaption>Padded 252 × 192 + UV crop, nearest</figcaption></figure>
+          <figure><canvas class="pixelated" id="unaligned-edge" width="96" height="96"></canvas><figcaption>Unaligned, bottom-right corner, linear</figcaption></figure>
+          <figure><canvas class="pixelated" id="control-edge" width="96" height="96"></canvas><figcaption>Padded, bottom-right corner, linear</figcaption></figure>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Measurement</th><th scope="col">Result</th></tr></thead>
+            <tbody id="unaligned-report"></tbody>
+          </table>
+        </div>
+      </section>
+
       <section class="section callout">
         <p class="eyebrow">Interpretation rule</p>
         <h2>Capability evidence is not performance evidence.</h2>
@@ -68,5 +94,6 @@
     </main>
     <footer class="site-footer">Machine-specific adapter data is treated as canary evidence; deterministic repository tests should stay hardware-independent whenever possible.</footer>
     <script type="module" src="../analysis.js"></script>
+    <script type="module" src="../unaligned.js"></script>
   </body>
 </html>

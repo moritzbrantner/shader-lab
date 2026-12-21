@@ -1,0 +1,20 @@
+{
+  "file": "castle-wall-slates-251x189.bc7.ktx2",
+  "sha256": "4234a9368eaad61ac5eab7e4066df8bf76bfeed8ad01076f6638d9ba523ddfd7",
+  "source": "Poly Haven castle_wall_slates diffuse 2k JPEG (CC0), sha256 89e1dce61cf53decf586bd123b9280365e447019ebedaf3b8e48663ab37eab30",
+  "recipe": "experiments/unaligned-compressed-textures/make-fixture.sh",
+  "encoding": "UASTC quality 2 transcoded to BC7 sRGB, one mip level, no supercompression",
+  "webgpuFormat": "bc7-rgba-unorm-srgb",
+  "requiredFeature": "texture-compression-bc",
+  "fileBytes": 48592,
+  "pixelWidth": 251,
+  "pixelHeight": 189,
+  "blockWidth": 4,
+  "blockHeight": 4,
+  "bytesPerBlock": 16,
+  "blocksX": 63,
+  "blocksY": 48,
+  "physicalWidth": 252,
+  "physicalHeight": 192,
+  "level0Bytes": 48384
+}

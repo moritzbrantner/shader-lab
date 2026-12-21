@@ -44,4 +44,4 @@ The public lab follows three explicit surfaces:
 
 - `site/explain/` builds the rendering-pipeline mental model.
 - `site/demo/` compiles and renders editable WGSL through browser WebGPU.
-- `site/analysis/` reports machine-specific adapter features and limits as canary evidence.
+- `site/analysis/` reports machine-specific adapter features and limits as canary evidence, and runs the [unaligned compressed texture experiment](docs/experiments/unaligned-compressed-textures.md) (`texture-compression-unaligned` against the padded BC7 upload).
