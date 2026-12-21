@@ -162,6 +162,11 @@ thead th { color: #8f94a3; font-size: 0.7rem; text-transform: uppercase; letter-
 tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
 tbody th { color: #c8cad1; font-weight: 550; }
 tbody td { color: #f1f1f3; font-family: monospace; font-variant-numeric: tabular-nums; }
+.texture-compare { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 0.9rem; margin: 1.3rem 0 0; }
+.texture-compare figure { margin: 0; }
+.texture-compare canvas { display: block; width: 100%; height: auto; border: 1px solid #292d37; border-radius: 0.6rem; background: #07080b; }
+.texture-compare canvas.pixelated { image-rendering: pixelated; }
+.texture-compare figcaption { margin-top: 0.45rem; color: #8f94a3; font-size: 0.76rem; }
 .feature-list { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 1.3rem 0 0; padding: 0; list-style: none; }
 .feature-list li { border: 1px solid #30343f; border-radius: 999px; padding: 0.35rem 0.6rem; color: #b8bbc5; background: rgba(255,255,255,0.025); font-family: monospace; font-size: 0.72rem; }
 
@@ -180,6 +185,7 @@ tbody td { color: #f1f1f3; font-family: monospace; font-variant-numeric: tabular
   .cards.three-up { grid-template-columns: 1fr; }
   .metrics.four-up { grid-template-columns: repeat(2,1fr); }
   .split-panel { grid-template-columns: 1fr; }
+  .texture-compare { grid-template-columns: repeat(2,1fr); }
   .hero-schematic { grid-template-columns: 1fr; }
   .hero-schematic i { transform: none; }
 }
