@@ -42,6 +42,7 @@ const costs: Strategy[] = strategies.map((name, variant) => ({
   sharp: milliseconds(variant, 16),
 }));
 
+/** `repeat` is the likeness to the most similar shifted copy, `copies` a percentage. */
 export type Repetition = { name: string; repeat: number; copies: number };
 
 const mean = (values: readonly number[]) =>
@@ -64,7 +65,7 @@ const repetition: Repetition[] = samplers.map(({ id, name }) => {
   return {
     name,
     repeat: mean(rows.map((row) => row.acf_peak)),
-    copies: mean(rows.map((row) => row.dup_rate)),
+    copies: mean(rows.map((row) => row.dup_rate)) * 100,
   };
 });
 
@@ -82,8 +83,8 @@ const hexagonSizes: HexagonSize[] = [0.25, 0.5, 1, 2].map((size) => ({
   size,
   weightedError: atSize("hex-mikkelsen", size, "psd"),
   contrastError: atSize("hex-hpb", size, "psd"),
-  weightedCopies: atSize("hex-mikkelsen", size, "dup"),
-  contrastCopies: atSize("hex-hpb", size, "dup"),
+  weightedCopies: atSize("hex-mikkelsen", size, "dup") * 100,
+  contrastCopies: atSize("hex-hpb", size, "dup") * 100,
 }));
 
 export const committed = { checks: committedChecks, costs, repetition, hexagonSizes };

@@ -4,5 +4,5 @@ export const share = (part: number, whole: number) => {
 };
 
 export const milliseconds = (value: number) => `${value.toFixed(2)} ms`;
-export const wholePercent = (value: number) => `${Math.round(value * 100)}%`;
+export const percent = (value: number) => `${Math.round(value)}%`;
 export const twoDecimals = (value: number) => value.toFixed(2);

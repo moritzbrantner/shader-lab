@@ -14,13 +14,13 @@ test("every strategy has a read count and a time for both filters", () => {
 
 test("the repetition results have a measured value for every name", () => {
   for (const { repeat, copies } of committed.repetition) {
-    for (const value of [repeat, copies]) {
+    for (const value of [repeat, copies / 100]) {
       expect(value).toBeGreaterThanOrEqual(0);
       expect(value).toBeLessThanOrEqual(1 + 1e-9);
     }
   }
   // The study's own table: a repeated tile is a perfect copy of itself, rock is not.
-  expect(committed.repetition[0]).toMatchObject({ copies: 1 });
+  expect(committed.repetition[0]).toMatchObject({ copies: 100 });
   expect(committed.repetition.at(-1)!.repeat).toBeCloseTo(0.119, 3);
 });
 
@@ -29,14 +29,14 @@ test("the hexagon sizes match the table of the study", () => {
     row.size,
     Number(row.contrastError.toFixed(3)),
     Number(row.weightedError.toFixed(3)),
-    Number(row.contrastCopies.toFixed(3)),
-    Number(row.weightedCopies.toFixed(3)),
+    Number(row.contrastCopies.toFixed(1)),
+    Number(row.weightedCopies.toFixed(1)),
   ]);
   expect(rounded).toEqual([
     [0.25, 0.46, 0.833, 0, 0],
     [0.5, 0.183, 0.405, 0, 0],
-    [1, 0.137, 0.217, 0, 0.014],
-    [2, 0.137, 0.212, 0.056, 0.278],
+    [1, 0.137, 0.217, 0, 1.4],
+    [2, 0.137, 0.212, 5.6, 27.8],
   ]);
 });
 

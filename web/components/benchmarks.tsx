@@ -20,7 +20,7 @@ import { type ReactNode, Suspense, useEffect, useState } from "react";
 import aerial from "../../docs/experiments/non-repetitive-generation/fig2-grass-aerial.jpg";
 import { type Consistency, checkThisGpu } from "../lib/consistency";
 import type { Committed, Filter, HexagonSize, Repetition, Strategy } from "../lib/benchmarks";
-import { milliseconds, share, twoDecimals, wholePercent } from "../lib/format";
+import { milliseconds, share, twoDecimals, percent } from "../lib/format";
 import { type Query, useQuery } from "../lib/query";
 import { messageOf } from "../lib/webgpu";
 
@@ -148,7 +148,7 @@ const filters: { id: Filter; label: string }[] = [
 ];
 
 const costColumns: TableColumnDef<Strategy>[] = [
-  { id: "name", header: "Strategy", accessor: "name" },
+  { id: "name", header: "Strategy", accessor: "name", minWidth: 160 },
   { id: "reads", header: "Texture reads", accessor: "reads", align: "end" },
   ...filters.map(({ id, label }): TableColumnDef<Strategy> => ({
     id,
@@ -265,7 +265,7 @@ function RepetitionLeft({ rows }: { rows: Repetition[] }) {
           <ChartBars
             ariaLabel="Patches that appear a second time"
             bars={rows.map(({ name, copies }) => ({ id: name, label: name, value: copies }))}
-            formatValue={wholePercent}
+            formatValue={percent}
           />
         </Measured>
       </SurfaceContent>
@@ -275,30 +275,32 @@ function RepetitionLeft({ rows }: { rows: Repetition[] }) {
 
 const hexagonMeasures = [
   {
-    title: "Difference from real rock",
+    title: "Difference from rock that never repeats",
+    short: "Difference",
     unit: "Error in fine structure",
     weighted: "weightedError",
     contrast: "contrastError",
     format: twoDecimals,
   },
   {
-    title: "Copies that come back",
-    unit: "Share of patches",
+    title: "Patches that appear a second time",
+    short: "Copies",
+    unit: "Percent",
     weighted: "weightedCopies",
     contrast: "contrastCopies",
-    format: wholePercent,
+    format: percent,
   },
 ] as const;
 
 const hexagonColumns: TableColumnDef<HexagonSize>[] = [
   { id: "size", header: "Size in tiles", accessor: "size" },
-  ...hexagonMeasures.flatMap(({ title, weighted, contrast, format }) =>
+  ...hexagonMeasures.flatMap(({ short, weighted, contrast, format }) =>
     [
-      { id: weighted, label: "weighted by brightness" },
-      { id: contrast, label: "keeping the contrast" },
+      { id: weighted, label: "by brightness" },
+      { id: contrast, label: "keeping contrast" },
     ].map(({ id, label }): TableColumnDef<HexagonSize> => ({
       id,
-      header: `${title}, ${label}`,
+      header: `${short}, ${label}`,
       accessor: (row) => format(row[id as typeof weighted]),
       align: "end",
     })),
