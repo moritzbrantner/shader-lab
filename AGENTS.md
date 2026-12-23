@@ -34,3 +34,11 @@ Do not make required gates green by retrying deterministic failures. Do not use 
 - Durable experiment notes belong under `docs/experiments/` when the experiment exists.
 - Consequential, expensive-to-reverse architecture decisions belong under `docs/adr/`.
 - TODOs must be actionable: `TODO: <action>` or `TODO(#123): <action>`.
+
+## Shared conventions
+
+`conventions.json` selects this repository's modules from
+[`coding-agent-conventions`](https://github.com/moritzbrantner/coding-agent-conventions).
+No copy is kept here: read the current rules that cover your change at the source,
+or list them with `coding-tooling conventions resolve`. This file wins where they
+conflict.
