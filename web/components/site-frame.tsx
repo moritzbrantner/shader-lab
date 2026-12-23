@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 const pages = [
   { label: "Editor", href: "/" },
   { label: "One frame", href: "/explain/" },
-  { label: "Measurements", href: "/measurements/" },
+  { label: "Benchmarks", href: "/benchmarks/" },
   { label: "Your GPU", href: "/analysis/" },
 ];
 
@@ -27,6 +27,16 @@ export function SiteFrame({ children }: { children: ReactNode }) {
           label: "ui",
           href: "https://github.com/moritzbrantner/ui",
           description: "Components, theme and this page frame.",
+        },
+        {
+          label: "charts",
+          href: "https://github.com/moritzbrantner/charts",
+          description: "The charts of the benchmarks.",
+        },
+        {
+          label: "tables",
+          href: "https://github.com/moritzbrantner/tables",
+          description: "The tables with every measured value.",
         },
       ]}
     >

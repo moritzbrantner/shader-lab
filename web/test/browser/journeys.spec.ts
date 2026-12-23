@@ -45,7 +45,7 @@ async function expectState(page: Page, state: State) {
     );
     await expect(page.getByRole("list", { name: "Compiler messages" })).toHaveCount(broken ? 1 : 0);
   }
-  if (path === "/measurements/") {
+  if (path === "/benchmarks/") {
     const hash = page.getByRole("row", { name: /^Integer hash/ }).getByRole("cell");
     await expect(hash).toHaveText(["Integer hash", "100%", "100%", "100%"]);
   }

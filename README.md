@@ -48,5 +48,5 @@ The Gaussian-splat experiment is intentionally a small 3DGS rendering baseline: 
 
 - The editor compiles and draws WGSL on your GPU. Its examples are in `shaders/browser/`.
 - [One frame](https://moritzbrantner.github.io/shader-lab/explain/) explains the six steps from JavaScript to a pixel.
-- [Measurements](https://moritzbrantner.github.io/shader-lab/measurements/) checks your GPU's math against the CPU and shows what each sampling strategy costs.
+- [Benchmarks](https://moritzbrantner.github.io/shader-lab/benchmarks/) checks your GPU's math against the CPU and charts what each sampling strategy costs and how much repetition it leaves.
 - [Your GPU](https://moritzbrantner.github.io/shader-lab/analysis/) lists limits and features and runs the [unaligned compressed texture experiment](docs/experiments/unaligned-compressed-textures.md).
