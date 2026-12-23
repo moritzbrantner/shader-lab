@@ -1,5 +1,5 @@
 // CPU/GPU consistency probe: the same functions are implemented on the CPU in
-// examples/sampling_cost.rs (f32, no fused multiply-add) and compared bit for bit.
+// crates/noise-reference (f32, no fused multiply-add) and compared bit for bit.
 struct Out { hash: u32, grad: f32, fbm: f32, sinhash: f32, worley: f32, pad0: f32, pad1: f32, pad2: f32 };
 @group(0) @binding(0) var<storage, read> pts: array<vec2<f32>>;
 @group(0) @binding(1) var<storage, read_write> outs: array<Out>;

@@ -77,3 +77,29 @@ fn sampling_consistency_shader_is_valid_wgsl_with_a_compute_entry_point() {
 
     assert_entry_point(&module, "main", naga::ShaderStage::Compute);
 }
+
+#[test]
+fn every_browser_preset_is_valid_wgsl_with_the_shared_vertex_stage() {
+    let shared = include_str!("../shaders/browser/fullscreen.wgsl");
+    for (name, fragment) in [
+        ("gradient", include_str!("../shaders/browser/gradient.wgsl")),
+        ("rings", include_str!("../shaders/browser/rings.wgsl")),
+        ("pointer", include_str!("../shaders/browser/pointer.wgsl")),
+        ("cells", include_str!("../shaders/browser/cells.wgsl")),
+    ] {
+        let module = parse_and_validate(name, &format!("{shared}\n{fragment}"));
+        assert_entry_point(&module, "vs_main", naga::ShaderStage::Vertex);
+        assert_entry_point(&module, "fs_main", naga::ShaderStage::Fragment);
+
+        let params = module
+            .types
+            .iter()
+            .find(|(_, ty)| ty.name.as_deref() == Some("Params"))
+            .expect("Params struct");
+        assert_eq!(
+            params.1.inner.size(module.to_ctx()),
+            32,
+            "the page writes 32 bytes"
+        );
+    }
+}

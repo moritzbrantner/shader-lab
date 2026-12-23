@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 2,
+  "suite": "shader-lab/texture-reads",
+  "description": "Largest number of texture reads per pixel for each sampling strategy, counted from the shader's control flow without a GPU. GPU times stay informational.",
+  "scenarios": [
+    {
+      "id": "sampling-cost",
+      "kind": "common",
+      "description": "Every VARIANT of shaders/sampling-cost.wgsl, with constant branches resolved and the more expensive side of pixel-dependent branches.",
+      "dimensions": {
+        "variants": 11,
+        "maps": 3
+      },
+      "correctnessEvidence": [
+        "the shader passes Naga validation",
+        "texture reads inside loops are rejected instead of undercounted"
+      ],
+      "metrics": [
+        {
+          "name": "texture_reads",
+          "unit": "reads",
+          "direction": "lower",
+          "signal": "operation-count",
+          "blocking": true
+        }
+      ]
+    }
+  ]
+}

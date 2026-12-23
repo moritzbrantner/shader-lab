@@ -20,4 +20,4 @@ Learn and measure the GPU rendering pipeline by building progressively richer ex
 
 Native Rust with `wgpu` is the reference implementation path. The GitHub Pages lab is a companion presentation surface that can use browser WebGPU directly to explain the same contracts, run small visible experiments, edit WGSL, and inspect adapter capabilities.
 
-The browser path should remain transparent rather than becoming a second rendering framework. WASM comes later only when reusing Rust implementation across native and browser surfaces creates enough value to justify the additional build and runtime boundary.
+The browser path should remain transparent rather than becoming a second rendering framework. WASM carries only the CPU reference that a GPU run is compared with.

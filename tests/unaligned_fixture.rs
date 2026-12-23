@@ -1,11 +1,11 @@
 //! GPU-independent checks of the unaligned compressed texture experiment's fixture.
 //!
-//! `site/fixtures/castle-wall-slates-251x189.json` is the manifest `site/unaligned.js` trusts at
+//! `web/public/fixtures/castle-wall-slates-251x189.json` is the manifest `web/lib/unaligned.ts` trusts at
 //! runtime (dimensions, block layout, padded control size). These tests keep it honest against
 //! the KTX2 bytes it describes and against wgpu's view of the BC7 block format.
 
-const FIXTURE: &[u8] = include_bytes!("../site/fixtures/castle-wall-slates-251x189.bc7.ktx2");
-const MANIFEST: &str = include_str!("../site/fixtures/castle-wall-slates-251x189.json");
+const FIXTURE: &[u8] = include_bytes!("../web/public/fixtures/castle-wall-slates-251x189.bc7.ktx2");
+const MANIFEST: &str = include_str!("../web/public/fixtures/castle-wall-slates-251x189.json");
 
 /// Reads an unsigned integer field from the flat manifest without a JSON dependency.
 fn manifest_u32(key: &str) -> u32 {
