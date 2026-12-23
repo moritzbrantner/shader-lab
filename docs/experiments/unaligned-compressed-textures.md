@@ -6,13 +6,13 @@ texture may be created at a size that is not a multiple of its block size, such 
 4 × 4 BC7. Without it, `createTexture` rejects that size. The question here is whether keeping the
 true size helps the KTX2 assets that MMORPG/ARPG ship, without touching their Three.js/WebGL paths.
 
-The experiment runs on the Pages [analysis surface](../../site/analysis/index.html)
-(`site/unaligned.js`). Add `?unaligned=off` to leave the feature unrequested and see the fallback
+The experiment runs on the Pages [Your GPU page](https://moritzbrantner.github.io/shader-lab/analysis/)
+(`web/lib/unaligned.ts`). Add `?unaligned=off` to leave the feature unrequested and see the fallback
 lane on any adapter.
 
 ## Fixture
 
-`site/fixtures/castle-wall-slates-251x189.bc7.ktx2` (48,592 B, SHA-256 `4234a936…3ddfd7`). It is
+`web/public/fixtures/castle-wall-slates-251x189.bc7.ktx2` (48,592 B, SHA-256 `4234a936…3ddfd7`). It is
 Poly Haven's CC0 `castle_wall_slates` diffuse (2k JPEG, pinned by SHA-256), cropped to the 251:189
 aspect and resized to 251 × 189. It was encoded as UASTC (quality 2) and transcoded to BC7 sRGB
 with KTX-Software 4.4. It has one mip level and no supercompression. The UASTC → BC7 step is the

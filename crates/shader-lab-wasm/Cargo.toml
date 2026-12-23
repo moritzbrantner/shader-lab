@@ -1,0 +1,17 @@
+[package]
+name = "shader-lab-wasm"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.98"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+noise-reference = { path = "../noise-reference" }
+wasm-bindgen = "=0.2.130"
+
+[lints]
+workspace = true

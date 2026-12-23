@@ -1,0 +1,13 @@
+[
+  { "variant": 0, "texture_reads": 3 },
+  { "variant": 1, "texture_reads": 3 },
+  { "variant": 2, "texture_reads": 4 },
+  { "variant": 3, "texture_reads": 6 },
+  { "variant": 4, "texture_reads": 9 },
+  { "variant": 5, "texture_reads": 9 },
+  { "variant": 6, "texture_reads": 9 },
+  { "variant": 7, "texture_reads": 12 },
+  { "variant": 8, "texture_reads": 9 },
+  { "variant": 9, "texture_reads": 27 },
+  { "variant": 10, "texture_reads": 0 }
+]

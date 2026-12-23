@@ -12,7 +12,7 @@
 //! `bench` draws a full-screen ground plane (1920x1080, eye-level camera) once per frame per
 //! sampling strategy and reports GPU pass times from timestamp queries. `det` evaluates the
 //! same integer hash and float noise functions on the GPU (`shaders/sampling-consistency.wgsl`)
-//! and on the CPU (below) and counts bit-identical results.
+//! and on the CPU (`crates/noise-reference`) and counts bit-identical results.
 // Benchmark arithmetic on small, known ranges (pixel sizes, frame counts, tick deltas).
 #![allow(
     clippy::cast_possible_truncation,
@@ -23,7 +23,9 @@
     clippy::similar_names
 )]
 
-use std::{fmt::Write as _, path::Path};
+use std::path::Path;
+
+use noise_reference::{Comparison, probe_points};
 
 const COST_SHADER: &str = include_str!("../shaders/sampling-cost.wgsl");
 const CONSISTENCY_SHADER: &str = include_str!("../shaders/sampling-consistency.wgsl");
@@ -537,118 +539,6 @@ fn bench(textures: &Path, out: Option<&Path>) {
     }
 }
 
-// ---------------------------------------------------------------- CPU reference (f32, no FMA)
-
-/// pcg3d, Jarzynski & Olano, "Hash Functions for GPU Rendering", JCGT 9(3), 2020.
-fn pcg3d(v: [u32; 3]) -> [u32; 3] {
-    let mut v = v.map(|a| a.wrapping_mul(1_664_525).wrapping_add(1_013_904_223));
-    v[0] = v[0].wrapping_add(v[1].wrapping_mul(v[2]));
-    v[1] = v[1].wrapping_add(v[2].wrapping_mul(v[0]));
-    v[2] = v[2].wrapping_add(v[0].wrapping_mul(v[1]));
-    v = v.map(|a| a ^ (a >> 16));
-    v[0] = v[0].wrapping_add(v[1].wrapping_mul(v[2]));
-    v[1] = v[1].wrapping_add(v[2].wrapping_mul(v[0]));
-    v[2] = v[2].wrapping_add(v[0].wrapping_mul(v[1]));
-    v
-}
-
-fn cell_hash(cx: i32, cy: i32, salt: u32) -> u32 {
-    pcg3d([cx as u32, cy as u32, salt])[0]
-}
-
-fn gradient(cx: i32, cy: i32, salt: u32, dx: f32, dy: f32) -> f32 {
-    const D: f32 = 0.707_106_77;
-    let (gx, gy) = match cell_hash(cx, cy, salt) >> 29 {
-        0 => (1.0, 0.0),
-        1 => (-1.0, 0.0),
-        2 => (0.0, 1.0),
-        3 => (0.0, -1.0),
-        4 => (D, D),
-        5 => (-D, D),
-        6 => (D, -D),
-        _ => (-D, -D),
-    };
-    gx * dx + gy * dy
-}
-
-fn fade(f: f32) -> f32 {
-    f * f * f * (f * (f * 6.0 - 15.0) + 10.0)
-}
-
-fn gradient_noise(px: f32, py: f32, salt: u32) -> f32 {
-    let (flx, fly) = (px.floor(), py.floor());
-    let (ix, iy) = (flx as i32, fly as i32);
-    let (fx, fy) = (px - flx, py - fly);
-    let (ux, uy) = (fade(fx), fade(fy));
-    let n00 = gradient(ix, iy, salt, fx, fy);
-    let n10 = gradient(ix + 1, iy, salt, fx - 1.0, fy);
-    let n01 = gradient(ix, iy + 1, salt, fx, fy - 1.0);
-    let n11 = gradient(ix + 1, iy + 1, salt, fx - 1.0, fy - 1.0);
-    let a = n00 + (n10 - n00) * ux;
-    let b = n01 + (n11 - n01) * ux;
-    a + (b - a) * uy
-}
-
-fn fbm5(px: f32, py: f32) -> f32 {
-    let (mut sum, mut amplitude, mut qx, mut qy) = (0.0f32, 0.5f32, px, py);
-    for octave in 0..5u32 {
-        sum += amplitude * gradient_noise(qx, qy, 17 + octave);
-        qx *= 2.0;
-        qy *= 2.0;
-        amplitude *= 0.5;
-    }
-    sum
-}
-
-fn worley_f1_squared(px: f32, py: f32) -> f32 {
-    let (ix, iy) = (px.floor() as i32, py.floor() as i32);
-    let mut best = 9.0f32;
-    for y in -1..=1 {
-        for x in -1..=1 {
-            let (cx, cy) = (ix + x, iy + y);
-            let h = pcg3d([cx as u32, cy as u32, 202]);
-            let jx = (h[0] >> 8) as f32 * (1.0 / 16_777_216.0);
-            let jy = (h[1] >> 8) as f32 * (1.0 / 16_777_216.0);
-            let dx = cx as f32 + jx - px;
-            let dy = cy as f32 + jy - py;
-            best = best.min(dx * dx + dy * dy);
-        }
-    }
-    best
-}
-
-/// The ubiquitous `fract(sin(dot(p, (12.9898, 78.233))) * 43758.5453)` shader hash.
-fn sine_hash(px: f32, py: f32) -> f32 {
-    let v = (px * 12.9898 + py * 78.233).sin() * 43_758.547;
-    v - v.floor()
-}
-
-/// One probe result, laid out like `Out` in `shaders/sampling-consistency.wgsl` (32 bytes).
-#[derive(Clone, Copy)]
-struct Probe {
-    hash: u32,
-    values: [f32; 4], // gradient noise, fBm, sine hash, Worley F1^2
-}
-
-fn decode(bytes: &[u8]) -> Probe {
-    let word = |i: usize| u32::from_ne_bytes(bytes[i * 4..i * 4 + 4].try_into().expect("4 bytes"));
-    Probe {
-        hash: word(0),
-        values: [1, 2, 3, 4].map(|i| f32::from_bits(word(i))),
-    }
-}
-
-fn probe_points(n: u32) -> Vec<f32> {
-    // Coordinates at three magnitudes (1, 100 and 10 000 lattice units) from the same hash.
-    (0..n)
-        .flat_map(|i| {
-            let h = pcg3d([i, 77, 5]);
-            let scale = [1.0f32, 100.0, 10_000.0][(i % 3) as usize];
-            [h[0], h[1]].map(|v| (v >> 8) as f32 / 16_777_216.0 * scale - scale * 0.5)
-        })
-        .collect()
-}
-
 fn run_consistency_shader(gpu: &Gpu, points: &[f32]) -> Vec<u8> {
     let n = points.len() / 2;
     let point_bytes: Vec<u8> = points.iter().flat_map(|v| v.to_ne_bytes()).collect();
@@ -714,59 +604,11 @@ fn run_consistency_shader(gpu: &Gpu, points: &[f32]) -> Vec<u8> {
 }
 
 fn consistency(out: Option<&Path>) {
-    const NAMES: [&str; 4] = [
-        "gradient noise (8 fixed gradients)",
-        "fBm, 5 octaves",
-        "fract(sin(dot)) hash",
-        "Worley F1^2 (pcg3d jitter)",
-    ];
     let gpu = Gpu::new();
-    let n = 1u32 << 18;
-    let points = probe_points(n);
-    let bytes = run_consistency_shader(&gpu, &points);
-    let mut hash_equal = 0u32;
-    let mut equal = [0u32; 4];
-    let mut max_abs = [0.0f32; 4];
-    let mut sine_far = 0u32;
-    for (i, chunk) in bytes.as_chunks::<32>().0.iter().enumerate() {
-        let (x, y) = (points[2 * i], points[2 * i + 1]);
-        let g = decode(chunk);
-        let cpu = [
-            gradient_noise(x, y, 3),
-            fbm5(x, y),
-            sine_hash(x, y),
-            worley_f1_squared(x, y),
-        ];
-        hash_equal += u32::from(cell_hash(x.floor() as i32, y.floor() as i32, 12_345) == g.hash);
-        for k in 0..4 {
-            equal[k] += u32::from(cpu[k].to_bits() == g.values[k].to_bits());
-            max_abs[k] = max_abs[k].max((cpu[k] - g.values[k]).abs());
-        }
-        sine_far += u32::from((cpu[2] - g.values[2]).abs() > 1e-3);
-    }
-    println!("adapter: {}", gpu.adapter());
-    println!("pcg3d hash bit-identical: {hash_equal}/{n}");
-    let mut json = format!(
-        "{{\"adapter\": \"{}\", \"points\": {n}, \"pcg3d_bit_identical\": {hash_equal}, \"sine_hash_abs_error_above_1e-3\": {sine_far}, \"functions\": [",
-        gpu.adapter()
-    );
-    for k in 0..4 {
-        let share = f64::from(equal[k]) / f64::from(n) * 100.0;
-        println!(
-            "{:<36} bit-identical {:>6}/{n} ({share:6.2} %)  max |cpu - gpu| {:.3e}",
-            NAMES[k], equal[k], max_abs[k]
-        );
-        let _ = write!(
-            json,
-            "{}{{\"name\": \"{}\", \"bit_identical\": {}, \"max_abs\": {:e}}}",
-            if k == 0 { "" } else { ", " },
-            NAMES[k],
-            equal[k],
-            max_abs[k]
-        );
-    }
-    println!("fract(sin) hash |cpu - gpu| > 1e-3: {sine_far}/{n}");
-    json.push_str("]}\n");
+    let points = probe_points(1 << 18);
+    let result = Comparison::of(&points, &run_consistency_shader(&gpu, &points));
+    let json = result.json(&gpu.adapter());
+    print!("{json}");
     if let Some(out) = out {
         std::fs::write(out, json).expect("write report");
     }

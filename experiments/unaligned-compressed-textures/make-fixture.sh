@@ -14,7 +14,7 @@
 set -euo pipefail
 
 src="${1:?usage: make-fixture.sh <castle_wall_slates_diff_2k.jpg>}"
-out="site/fixtures/castle-wall-slates-251x189.bc7.ktx2"
+out="web/public/fixtures/castle-wall-slates-251x189.bc7.ktx2"
 echo "89e1dce61cf53decf586bd123b9280365e447019ebedaf3b8e48663ab37eab30  $src" | sha256sum --check --quiet
 
 tmp="$(mktemp -d)"

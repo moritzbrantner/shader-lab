@@ -1,3 +1,6 @@
+[workspace]
+members = ["crates/*"]
+
 [package]
 name = "shader-lab"
 version = "0.1.0"
@@ -12,12 +15,16 @@ wgpu = "30.0.1"
 winit = "0.30.13"
 
 [dev-dependencies]
+noise-reference = { path = "crates/noise-reference" }
 ktx2 = "=0.5.0"
 naga = { version = "=30.0.2", features = ["wgsl-in"] }
 
-[lints.rust]
+[lints]
+workspace = true
+
+[workspace.lints.rust]
 unsafe_code = "forbid"
 
-[lints.clippy]
+[workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
