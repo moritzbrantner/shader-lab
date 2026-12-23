@@ -8,7 +8,7 @@ import { type SnapshotFrom, setup } from "xstate";
 type Shown = { heading: string; pressed?: string };
 
 const editor = (pressed: string): Shown => ({ heading: "Edit a shader while it runs", pressed });
-const measurements = (pressed: string): Shown => ({
+const benchmarks = (pressed: string): Shown => ({
   heading: "What shaders cost and where GPUs disagree",
   pressed,
 });
@@ -22,8 +22,8 @@ export const addresses: Record<string, Shown> = {
   "/?preset=cells": editor("Cells"),
   "/?preset=triangle": editor("Triangle"),
   "/explain/": { heading: "From JavaScript to pixels in six steps" },
-  "/measurements/": measurements("Simple filtering"),
-  "/measurements/?filter=16": measurements("Sharp filtering at a distance"),
+  "/benchmarks/": benchmarks("Simple filtering"),
+  "/benchmarks/?filter=16": benchmarks("Sharp filtering at a distance"),
   "/analysis/": gpu("With the feature"),
   "/analysis/?unaligned=off": gpu("Without the feature"),
 };
@@ -37,7 +37,7 @@ export type Event =
 export const events: Event[] = [
   { type: "OPEN", link: "Editor", to: "/" },
   { type: "OPEN", link: "One frame", to: "/explain/" },
-  { type: "OPEN", link: "Measurements", to: "/measurements/" },
+  { type: "OPEN", link: "Benchmarks", to: "/benchmarks/" },
   { type: "OPEN", link: "Your GPU", to: "/analysis/" },
   ...Object.entries(addresses)
     .filter(([, { pressed }]) => pressed)

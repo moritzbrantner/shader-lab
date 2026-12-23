@@ -92,6 +92,58 @@ test("the texture comparison ends with a result", async ({ page }) => {
   }
 });
 
+test("the benchmark charts show the numbers of the tables", async ({ page }) => {
+  await page.goto("benchmarks/?filter=16");
+  // The page arrives with simple filtering and reads the address when its code has started.
+  await expect(page.locator('main [aria-pressed="true"]')).toHaveText(
+    "Sharp filtering at a distance",
+  );
+  const costs = page.getByRole("region", { name: "Cost of hiding repetition" });
+  const rows = costs.getByRole("table").getByRole("row");
+  await expect(rows).toHaveCount(12);
+  const column = (index: number) =>
+    rows.evaluateAll(
+      (all, at) => all.slice(1).map((row) => row.querySelectorAll("td")[at]!.innerText),
+      index,
+    );
+  const bars = (name: string) =>
+    costs.getByRole("list", { name }).getByRole("listitem").allInnerTexts();
+  const names = await column(0);
+  const joined = async (index: number) =>
+    (await column(index)).map((value, row) => `${names[row]}${value}`);
+  const plain = (texts: string[]) => texts.map((text) => text.replaceAll("\n", ""));
+  expect(plain(await bars("Texture reads per pixel"))).toEqual(await joined(1));
+  expect(plain(await bars("GPU time"))).toEqual(await joined(3));
+  await costs.getByRole("button", { name: "Simple filtering" }).click();
+  await expect(async () => {
+    expect(plain(await bars("GPU time"))).toEqual(await joined(2));
+  }).toPass();
+
+  const sizes = page.getByRole("region", { name: "Size of the hexagons" });
+  const lines = sizes.locator("polyline");
+  await expect(lines).toHaveCount(4);
+  for (const line of await lines.all()) await expect(line).not.toHaveCSS("stroke", "none");
+  for (const [chart, first] of [
+    [0, 1],
+    [1, 3],
+  ] as const) {
+    const figure = sizes.getByRole("figure").nth(chart);
+    for (const [key, row] of [
+      ["Home", 1],
+      ["End", 4],
+    ] as const) {
+      await figure.getByRole("slider").press(key);
+      const cells = sizes.getByRole("row").nth(row).getByRole("cell");
+      const [size, weighted, contrast] = await Promise.all(
+        [0, first, first + 1].map((at) => cells.nth(at).innerText()),
+      );
+      await expect(figure.locator("figcaption")).toHaveText(
+        `Size in tiles ${size}Weighted by brightness ${weighted}Keeping the contrast ${contrast}`,
+      );
+    }
+  }
+});
+
 test("the old address and the link to the other labs work", async ({ page }) => {
   await page.goto("demo/");
   await expect(page.getByRole("status")).toHaveText("Running");
