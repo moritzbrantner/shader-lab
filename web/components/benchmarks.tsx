@@ -103,6 +103,7 @@ function HashCheck({ shader, checks }: { shader: string; checks: Committed["chec
         id: label,
         header: label,
         align: "end",
+        cellClassName: "whitespace-nowrap",
         accessor: ({ identical }) =>
           result ? share(identical(result), result.points) : error ? "not run" : "running",
       }),
@@ -155,6 +156,7 @@ const costColumns: TableColumnDef<Strategy>[] = [
     header: label,
     accessor: (row) => milliseconds(row[id]),
     align: "end",
+    cellClassName: "whitespace-nowrap",
   })),
 ];
 
@@ -303,6 +305,7 @@ const hexagonColumns: TableColumnDef<HexagonSize>[] = [
       header: `${short}, ${label}`,
       accessor: (row) => format(row[id as typeof weighted]),
       align: "end",
+      cellClassName: "whitespace-nowrap",
     })),
   ),
 ];
