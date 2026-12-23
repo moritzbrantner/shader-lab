@@ -94,6 +94,10 @@ test("the texture comparison ends with a result", async ({ page }) => {
 
 test("the benchmark charts show the numbers of the tables", async ({ page }) => {
   await page.goto("benchmarks/?filter=16");
+  // The page arrives with simple filtering and reads the address when its code has started.
+  await expect(page.locator('main [aria-pressed="true"]')).toHaveText(
+    "Sharp filtering at a distance",
+  );
   const costs = page.getByRole("region", { name: "Cost of hiding repetition" });
   const rows = costs.getByRole("table").getByRole("row");
   await expect(rows).toHaveCount(12);
