@@ -17,7 +17,10 @@ export class ShaderView {
 
   private pipeline?: GPURenderPipeline;
   private animation = 0;
-  private started = performance.now();
+  private seconds = 0;
+  private previous = performance.now();
+  private drawn = "";
+  private version = 0;
   private samples: number[] = [];
 
   private constructor(
@@ -38,14 +41,14 @@ export class ShaderView {
   static async create(
     canvas: HTMLCanvasElement,
     onFrame: (frame: Frame) => void,
-    onLost: (reason: string) => void,
+    onLost: () => void,
   ): Promise<ShaderView> {
     const adapter = await requestAdapter();
     const device = await adapter.requestDevice();
     const context = canvas.getContext("webgpu");
     if (!context) throw new Error("The browser could not connect WebGPU to the canvas.");
     void device.lost.then((info) => {
-      if (info.reason !== "destroyed") onLost(info.message || "The GPU connection was lost.");
+      if (info.reason !== "destroyed") onLost();
     });
     const format = navigator.gpu.getPreferredCanvasFormat();
     const uniforms = device.createBuffer({
@@ -99,7 +102,8 @@ export class ShaderView {
         vertex: { module, entryPoint: "vs_main" },
         fragment: { module, entryPoint: "fs_main", targets: [{ format: this.format }] },
       });
-      this.started = performance.now();
+      this.seconds = 0;
+      this.version += 1;
       return { diagnostics };
     } catch (error) {
       return { diagnostics, error: messageOf(error) };
@@ -113,21 +117,26 @@ export class ShaderView {
 
   private readonly draw = (now: number) => {
     this.animation = requestAnimationFrame(this.draw);
-    if (this.paused || !this.pipeline) return;
+    if (!this.paused) this.seconds += (now - this.previous) / 1000;
+    this.previous = now;
+    if (!this.pipeline) return;
     const before = performance.now();
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const width = Math.max(1, Math.floor(this.canvas.clientWidth * ratio));
     const height = Math.max(1, Math.floor(this.canvas.clientHeight * ratio));
+    // A pause stops time. A new shader, pointer position, speed or size still draws once.
+    const inputs = [this.version, width, height, this.speed, ...this.pointer].join();
+    if (this.paused && inputs === this.drawn) return;
+    this.drawn = inputs;
     if (this.canvas.width !== width || this.canvas.height !== height || !this.samples.length) {
       this.canvas.width = width;
       this.canvas.height = height;
       this.context.configure({ device: this.device, format: this.format, alphaMode: "opaque" });
     }
-    const seconds = (now - this.started) / 1000;
     this.device.queue.writeBuffer(
       this.uniforms,
       0,
-      new Float32Array([width, height, seconds, this.speed, ...this.pointer, 0, 0]),
+      new Float32Array([width, height, this.seconds, this.speed, ...this.pointer, 0, 0]),
     );
     const encoder = this.device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
