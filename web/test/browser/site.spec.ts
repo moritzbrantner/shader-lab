@@ -162,12 +162,87 @@ test("a GPU that disappears while compiling is reported", async ({ page }) => {
   await expect(page.getByRole("status")).toContainText("The GPU connection was lost.");
 });
 
+test("a lost GPU keeps the code and can be connected again", async ({ page }) => {
+  await page.addInitScript(() => {
+    let lose: (info: unknown) => void;
+    const first = new Promise((resolve) => (lose = resolve));
+    let devices = 0;
+    const lost = new WeakMap<GPUDevice, Promise<unknown>>();
+    Object.defineProperty(GPUDevice.prototype, "lost", {
+      get(this: GPUDevice) {
+        if (!lost.has(this)) lost.set(this, devices++ === 0 ? first : new Promise(() => {}));
+        return lost.get(this);
+      },
+    });
+    Object.assign(window, { loseGpu: () => lose({ reason: "unknown", message: "" }) });
+  });
+  await page.goto("./");
+  await expect(page.getByRole("status")).toHaveText("Running");
+  const source = page.getByRole("textbox", { name: "WGSL source" });
+  const edited = (await source.inputValue()).replace("6.283185", "30.0");
+  await source.fill(edited);
+  await expect(page.getByRole("status")).toContainText("Press Compile");
+  await page.evaluate(() => (window as unknown as { loseGpu(): void }).loseGpu());
+  const result = page.getByRole("region", { name: "Result" });
+  await expect(result.getByRole("alert")).toContainText("was lost");
+  await result.getByRole("button", { name: "Connect again" }).click();
+  await expect(page.getByRole("status")).toHaveText("Running");
+  await expect(result.getByRole("alert")).toHaveCount(0);
+  await expect(source).toHaveValue(edited);
+});
+
+test("a compiler message leads to its line", async ({ page }) => {
+  await page.goto("./");
+  await expect(page.getByRole("status")).toHaveText("Running");
+  const source = page.getByRole("textbox", { name: "WGSL source" });
+  await source.fill((await source.inputValue()).replace("input.uv.y, pulse", "nothing, pulse"));
+  await page.getByRole("button", { name: "Compile" }).click();
+  await page.getByRole("button", { name: /^Go to line 4,/ }).click();
+  await expect(source).toBeFocused();
+  const selected = await source.evaluate((field: HTMLTextAreaElement) =>
+    field.value.slice(field.selectionStart, field.selectionEnd),
+  );
+  expect(selected).toContain("nothing, pulse");
+});
+
+test("with reduced motion the picture starts paused and still shows edits", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  await expect(page.getByRole("status")).toHaveText("Paused");
+  await expect(page.getByRole("button", { name: "Resume" })).toBeEnabled();
+  const source = page.getByRole("textbox", { name: "WGSL source" });
+  await source.fill(
+    (await source.inputValue()).replace(
+      /return vec4<f32>\(.*\);/,
+      "return vec4<f32>(0.0, 1.0, 0.0, 1.0);",
+    ),
+  );
+  await page.getByRole("button", { name: "Compile" }).click();
+  await expect(page.getByRole("status")).toHaveText("Paused");
+  // A paused picture draws once, so the canvas is read from a screenshot instead of a frame.
+  const picture = await page.getByLabel("Shader output").screenshot();
+  const middle = await page.evaluate(
+    async (data) => {
+      const image = await createImageBitmap(await (await fetch(data)).blob());
+      const copy = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+      copy.drawImage(image, 0, 0);
+      const pixel = copy.getImageData(image.width / 2, image.height / 2, 1, 1).data;
+      return Array.from(pixel.slice(0, 3));
+    },
+    `data:image/png;base64,${picture.toString("base64")}`,
+  );
+  expect(middle[1]).toBeGreaterThan(240);
+  expect(middle[0]).toBeLessThan(15);
+});
+
 test("without WebGPU the page says so and still shows the source", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(Navigator.prototype, "gpu", { value: undefined });
   });
   await page.goto("./");
-  await expect(page.getByRole("status")).toContainText("does not offer WebGPU");
+  const result = page.getByRole("region", { name: "Result" });
+  await expect(result.getByRole("alert")).toContainText("does not offer WebGPU");
+  await expect(page.getByRole("status")).toHaveText("Not running");
   await expect(page.getByRole("textbox", { name: "WGSL source" })).toHaveValue(/fs_main/);
   await expect(page.getByRole("button", { name: "Compile" })).toBeDisabled();
 });
