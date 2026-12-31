@@ -39,7 +39,8 @@ export function Benchmarks({ shader, committed }: { shader: string; committed: C
         </div>
       </PageHeader>
       <HashCheck shader={shader} checks={committed.checks} />
-      <Suspense fallback={<Costs rows={committed.costs} filter="simple" show={() => {}} />}>
+      {/* The exported page is the fallback. Nothing keeps a choice there, so it cannot take one. */}
+      <Suspense fallback={<Costs rows={committed.costs} filter="simple" show={undefined} />}>
         <LinkedCosts rows={committed.costs} />
       </Suspense>
       <RepetitionLeft rows={committed.repetition} />
@@ -170,7 +171,8 @@ function LinkedCosts({ rows }: { rows: Strategy[] }) {
 function Costs(props: {
   rows: Strategy[];
   filter: Filter;
-  show(query: Query, mode: "push"): void;
+  /** Undefined while nothing could keep a choice: the buttons are then disabled. */
+  show: ((query: Query, mode: "push") => void) | undefined;
 }) {
   const { rows, filter, show } = props;
   return (
@@ -189,7 +191,8 @@ function Costs(props: {
               key={id}
               variant={id === filter ? "default" : "outline"}
               aria-pressed={id === filter}
-              onClick={() => show({ filter: id === "sharp" ? "16" : undefined }, "push")}
+              disabled={!show}
+              onClick={show && (() => show({ filter: id === "sharp" ? "16" : undefined }, "push"))}
             >
               {label}
             </Button>

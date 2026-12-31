@@ -68,6 +68,38 @@ test("the GPU draws what the source says", async ({ page }) => {
   expect(await colors(page, [[0.5, 0.5]])).toEqual([[0, 255, 0]]);
 });
 
+const early = [
+  ["./", "button", "Rings", "?preset=rings"],
+  ["./", "textbox", "WGSL source", ""],
+  ["benchmarks/", "button", "Sharp filtering at a distance", "?filter=16"],
+] as const;
+for (const [address, role, name, query] of early) {
+  test(`a choice made before the scripts arrive is kept: ${name}`, async ({ page }) => {
+    // As on a slow connection, the page is only its HTML until its scripts are let through.
+    let deliver = () => {};
+    const late = new Promise<void>((resolve) => (deliver = resolve));
+    await page.route(/\.js$/, async (route) => {
+      await late;
+      await route.continue();
+    });
+    await page.goto(address, { waitUntil: "commit" });
+    const control = page.getByRole("main").getByRole(role, { name, exact: true });
+    // The visitor acts at once. The control may make them wait for the scripts, but not forget.
+    const typed = "// mine";
+    const done = role === "textbox" ? control.fill(typed) : control.click();
+    const waiting =
+      role === "textbox" ? expect(control).not.toBeEditable() : expect(control).toBeDisabled();
+    await Promise.race([done, waiting]);
+    deliver();
+    await done;
+    await expect(page).toHaveURL((url) => url.search === query);
+    if (role === "button") return expect(control).toHaveAttribute("aria-pressed", "true");
+    // Only the running page says this, and only while it holds an edit.
+    await expect(page.getByRole("status")).toHaveText("Changed. Press Compile to see it.");
+    await expect(control).toHaveValue(typed);
+  });
+}
+
 test("the pointer reaches the shader", async ({ page }) => {
   await page.goto("./?preset=pointer");
   await expect(page.getByRole("status")).toHaveText("Running");
