@@ -93,9 +93,10 @@ for (const [address, role, name, query] of early) {
     deliver();
     await done;
     await expect(page).toHaveURL((url) => url.search === query);
-    await (role === "textbox"
-      ? expect(control).toHaveValue(typed)
-      : expect(control).toHaveAttribute("aria-pressed", "true"));
+    if (role === "button") return expect(control).toHaveAttribute("aria-pressed", "true");
+    // Only the running page says this, and only while it holds an edit.
+    await expect(page.getByRole("status")).toHaveText("Changed. Press Compile to see it.");
+    await expect(control).toHaveValue(typed);
   });
 }
 
