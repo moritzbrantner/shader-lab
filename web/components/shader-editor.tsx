@@ -21,11 +21,17 @@ import { formatNumber, messageOf } from "../lib/webgpu";
 type Status = { state: "working" | "ready" | "error"; text: string };
 /** Why there is no picture. `lost` means that connecting again can help. */
 type Failure = { text: string; lost: boolean };
-type Props = { presets: Preset[]; id?: string | null; show(query: Query, mode: "push"): void };
+type Props = {
+  presets: Preset[];
+  id?: string | null;
+  /** Undefined while nothing could keep a choice or an edit: the page then takes neither. */
+  show: ((query: Query, mode: "push") => void) | undefined;
+};
 
 export function ShaderEditor({ presets }: { presets: Preset[] }) {
+  // The exported page is the fallback. Nothing keeps input there, so it gets no way to take any.
   return (
-    <Suspense fallback={<EditorView presets={presets} show={() => {}} />}>
+    <Suspense fallback={<EditorView presets={presets} show={undefined} />}>
       <LinkedEditor presets={presets} />
     </Suspense>
   );
@@ -158,11 +164,15 @@ function EditorView({ presets, id, show }: Props) {
             key={entry.id}
             variant={entry === preset ? "default" : "outline"}
             aria-pressed={entry === preset}
-            onClick={() => {
-              setEdit(undefined);
-              show({ preset: entry === presets[0] ? undefined : entry.id }, "push");
-              if (entry === preset) void compile(preset.source);
-            }}
+            disabled={!show}
+            onClick={
+              show &&
+              (() => {
+                setEdit(undefined);
+                show({ preset: entry === presets[0] ? undefined : entry.id }, "push");
+                if (entry === preset) void compile(preset.source);
+              })
+            }
           >
             {entry.label}
           </Button>
@@ -256,6 +266,8 @@ function EditorView({ presets, id, show }: Props) {
               autoCorrect="off"
               spellCheck={false}
               autoComplete="off"
+              // The code stays readable in the exported page, but an edit there would be lost.
+              readOnly={!show}
               value={source}
               onChange={(event) => setEdit({ id: preset.id, source: event.target.value })}
               onKeyDown={(event) => {
